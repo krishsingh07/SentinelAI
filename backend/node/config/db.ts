@@ -271,13 +271,13 @@ export const initDatabase = async (): Promise<void> => {
 
   if (process.env.NODE_ENV !== 'production') {
     const defaultAdminEmail = (process.env.DEFAULT_ADMIN_EMAIL || 'abcdemo@gmail.com').trim();
-    const defaultAdminPassword = (process.env.DEFAULT_ADMIN_PASSWORD || 'abcd1234').trim();
+    const defaultAdminPassword = (process.env.DEFAULT_ADMIN_PASSWORD || 'demo@1234567').trim();
 
     const existingUser = await getOne<{ id: string }>('SELECT id FROM users WHERE email = ? LIMIT 1', [defaultAdminEmail.toLowerCase()]);
-    if (!existingUser) {
-      const salt = await bcrypt.genSalt(10);
-      const passwordHash = await bcrypt.hash(defaultAdminPassword, salt);
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(defaultAdminPassword, salt);
 
+    if (!existingUser) {
       await execute(
         `INSERT INTO users (id, name, email, password_hash, role, organization, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -293,6 +293,11 @@ export const initDatabase = async (): Promise<void> => {
       );
 
       console.log('[DB] Seeded default local administrator account.');
+    } else {
+      await execute(
+        'UPDATE users SET password_hash = ?, role = ? WHERE id = ?',
+        [passwordHash, 'admin', existingUser.id]
+      );
     }
 
     const localLabTarget = await getOne<{ id: string }>('SELECT id FROM targets WHERE url = ? LIMIT 1', ['http://127.0.0.1:5173/']);

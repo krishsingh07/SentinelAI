@@ -31,6 +31,10 @@ def bootstrap_admin() -> None:
     with SessionLocal() as db:
         existing = db.scalar(select(User).where(User.email == email))
         if existing:
+            existing.password_hash = hash_password(password)
+            existing.role = "admin"
+            existing.is_active = True
+            db.commit()
             return
         db.add(
             User(
