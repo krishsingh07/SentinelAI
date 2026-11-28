@@ -9,8 +9,10 @@ lerna-debug.log*
 
 node_modules
 .venv
+backend/python/.venv
 backend/python/trained_models/*
 !backend/python/trained_models/.gitkeep
+!backend/python/trained_models/*.joblib
 backend/python/sentinel_fastapi.db*
 sentinel.db*
 backend/python/.pytest_cache/

@@ -11,7 +11,17 @@ from sklearn.tree import DecisionTreeClassifier
 
 logger = logging.getLogger(__name__)
 
-SENTINEL_MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "sentinelai_model.pkl"
+def _resolve_model_path() -> Path:
+    primary = Path(__file__).resolve().parents[2] / "models" / "sentinelai_model.pkl"
+    if primary.exists():
+        return primary
+    fallback = Path(__file__).resolve().parents[2] / "sentinelai_model.pkl"
+    if fallback.exists():
+        return fallback
+    return primary
+
+
+SENTINEL_MODEL_PATH = _resolve_model_path()
 SENTINEL_DATASET_PATH = Path(__file__).resolve().parents[2] / "dataset" / "sentinelai_dataset_clean.csv"
 EXPECTED_FEATURES = [
     "cache-control",
@@ -68,16 +78,17 @@ def load_sentinel_model() -> dict[str, Any]:
     if _cached_artifact is not None:
         return _cached_artifact
 
-    if not SENTINEL_MODEL_PATH.exists():
+    model_path = _resolve_model_path()
+    if not model_path.exists():
         raise FileNotFoundError(
-            f"SentinelAI model file not found at expected location: {SENTINEL_MODEL_PATH}"
+            f"SentinelAI model file not found at expected location: {model_path}"
         )
 
     try:
         with warnings.catch_warnings():
             # Suppress version disparity warnings (e.g., trained on 1.6.1, loaded on 1.9.1)
             warnings.simplefilter("ignore", category=UserWarning)
-            artifact = joblib.load(SENTINEL_MODEL_PATH)
+            artifact = joblib.load(model_path)
     except Exception as exc:
         logger.error("Failed to load sentinelai_model.pkl: %s", exc)
         raise RuntimeError(f"Failed to load SentinelAI model artifact: {exc}") from exc

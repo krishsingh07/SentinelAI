@@ -1,7 +1,7 @@
 import sqlite3
 import os
 
-db_path = os.path.join(os.path.dirname(__file__), '..', 'sentinel_fastapi.db')
+db_path = os.path.join(os.path.dirname(__file__), '..', '..', 'backend', 'python', 'sentinel_fastapi.db')
 con = sqlite3.connect(db_path)
 cur = con.cursor()
 
