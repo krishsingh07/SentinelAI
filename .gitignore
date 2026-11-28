@@ -1,0 +1,35 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+.venv
+backend/python/trained_models/*
+!backend/python/trained_models/.gitkeep
+backend/python/sentinel_fastapi.db*
+sentinel.db*
+backend/python/.pytest_cache/
+backend/python/**/__pycache__/
+backend/python/**/*.py[cod]
+dist
+dist-ssr
+.env
+.env.*
+!.env.example
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
