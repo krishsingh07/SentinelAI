@@ -23,6 +23,7 @@ def _visible_target(db: Session, target_id: str, user: User) -> Target:
 @router.get("", response_model=list[TargetRead])
 def list_targets(
     include_demo: bool = Query(default=True),
+    archived: bool = Query(default=False),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[Target]:
@@ -31,7 +32,20 @@ def list_targets(
         statement = statement.where(Target.owner_id == user.id)
     if not include_demo:
         statement = statement.where(Target.is_demo.is_(False))
+    if archived:
+        statement = statement.where(Target.is_archived.is_(True))
+    else:
+        statement = statement.where(Target.is_archived.is_(False))
     return list(db.scalars(statement))
+
+
+@router.get("/archived", response_model=list[TargetRead])
+def list_archived_targets(
+    include_demo: bool = Query(default=True),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[Target]:
+    return list_targets(include_demo=include_demo, archived=True, user=user, db=db)
 
 
 @router.post("", response_model=TargetRead, status_code=status.HTTP_201_CREATED)
@@ -134,13 +148,62 @@ def revoke_target(
     return MessageResponse(message="Target authorization revoked.")
 
 
+@router.post("/{target_id}/archive", response_model=TargetRead)
+def archive_target(
+    target_id: str,
+    user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> Target:
+    target = _visible_target(db, target_id, user)
+    if not target.is_archived:
+        target.previous_authorization_status = target.authorization_status
+        target.is_archived = True
+        target.archived_at = datetime.now(timezone.utc)
+        target.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(target)
+    return target
+
+
+@router.post("/{target_id}/restore", response_model=TargetRead)
+def restore_target(
+    target_id: str,
+    user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> Target:
+    target = _visible_target(db, target_id, user)
+    if target.is_archived:
+        target.is_archived = False
+        target.archived_at = None
+        # Restore previous authorization status only if valid; otherwise require re-approval
+        was_authorized = target.previous_authorization_status == "authorized"
+        has_valid_ref = bool(target.authorization_reference and target.authorization_reference.strip())
+        has_authorizer = bool(target.authorized_by)
+        if was_authorized and has_valid_ref and has_authorizer:
+            target.authorization_status = "authorized"
+        else:
+            target.authorization_status = "pending"
+            target.authorization_reference = None
+            target.authorized_by = None
+            target.authorization_date = None
+        target.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(target)
+    return target
+
+
 @router.delete("/{target_id}", response_model=MessageResponse)
 def delete_target(
     target_id: str,
-    user: User = Depends(require_roles("admin", "security_analyst")),
+    user: User = Depends(require_roles("admin")),
     db: Session = Depends(get_db),
 ) -> MessageResponse:
     target = _visible_target(db, target_id, user)
-    db.delete(target)
-    db.commit()
-    return MessageResponse(message="Target deleted.")
+    if not target.is_archived:
+        target.previous_authorization_status = target.authorization_status
+        target.is_archived = True
+        target.archived_at = datetime.now(timezone.utc)
+        target.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(target)
+    return MessageResponse(message="Target archived successfully.")

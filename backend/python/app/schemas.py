@@ -133,6 +133,9 @@ class TargetRead(APIModel):
     last_assessment_at: datetime | None
     risk_score: int
     is_demo: bool
+    is_archived: bool = False
+    archived_at: datetime | None = None
+    previous_authorization_status: str | None = None
 
 
 class ScanStart(APIModel):

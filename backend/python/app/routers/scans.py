@@ -84,6 +84,11 @@ def start_scan(
     db: Session = Depends(get_db),
 ) -> Scan:
     target = _visible_target(db, payload.target_id, user)
+    if getattr(target, "is_archived", False):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Archived targets cannot be scanned. Restore the target to active status before scanning.",
+        )
     started_at = datetime.now(timezone.utc)
     is_demo = target.is_demo
     raw_headers: dict[str, Any] = {}

@@ -126,6 +126,14 @@ router.post('/start', scanLimiter, validateBody(startScanSchema), async (req: Re
       return;
     }
 
+    if ((target as any).is_archived) {
+      res.status(400).json({
+        success: false,
+        message: 'Archived targets cannot be scanned. Restore the target to active status before scanning.'
+      });
+      return;
+    }
+
     // MANDATORY AUTHORIZATION VERIFICATION
     if (target.authorization_status !== 'authorized') {
       res.status(403).json({

@@ -25,6 +25,9 @@ export interface Target {
   tags: string[];
   isDemo?: boolean;
   authorizationReference?: string | null;
+  isArchived?: boolean;
+  archivedAt?: string | null;
+  previousAuthorizationStatus?: string | null;
 }
 
 export type ScanType = 'passive_quick' | 'full_passive' | 'headers_and_tls' | 'owasp_top10_audit' | 'api_security';

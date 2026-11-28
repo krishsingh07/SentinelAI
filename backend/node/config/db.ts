@@ -107,6 +107,22 @@ export const initDatabase = async (): Promise<void> => {
     // Column already exists
   }
 
+  try {
+    await execute('ALTER TABLE targets ADD COLUMN is_archived INTEGER DEFAULT 0;');
+  } catch {
+    // Column already exists
+  }
+  try {
+    await execute('ALTER TABLE targets ADD COLUMN archived_at TEXT;');
+  } catch {
+    // Column already exists
+  }
+  try {
+    await execute('ALTER TABLE targets ADD COLUMN previous_authorization_status TEXT;');
+  } catch {
+    // Column already exists
+  }
+
   // Scan Checks Table
   await execute(`
     CREATE TABLE IF NOT EXISTS scan_checks (

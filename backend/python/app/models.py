@@ -77,6 +77,9 @@ class Target(Base):
     last_assessment_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     risk_score: Mapped[int] = mapped_column(default=100, nullable=False)
     is_demo: Mapped[bool] = mapped_column(default=False, nullable=False)
+    is_archived: Mapped[bool] = mapped_column(default=False, nullable=False)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    previous_authorization_status: Mapped[str | None] = mapped_column(String(32))
 
     owner: Mapped[User] = relationship(back_populates="targets", foreign_keys=[owner_id])
 

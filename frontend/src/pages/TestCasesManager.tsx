@@ -52,6 +52,7 @@ function isValidScannerUrl(value: string): boolean {
 }
 
 function isSelectableTarget(target: Target): boolean {
+  if ((target as any).isArchived) return false;
   if (target.isDemo) return true;
   return target.authorizationStatus === 'authorized'
     && Boolean(target.authorizationReference?.trim())

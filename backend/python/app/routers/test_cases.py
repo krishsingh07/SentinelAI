@@ -118,6 +118,11 @@ def execute_test_case(
         target = db.get(Target, payload.target_id)
         if target is None or (user.role != "admin" and target.owner_id != user.id):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target not found.")
+        if getattr(target, "is_archived", False):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Archived targets cannot be tested. Restore the target to active status before running test cases.",
+            )
         if not target.is_demo and user.role not in {"admin", "security_analyst"}:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Scanner test executions require analyst permissions.")
         if target.is_demo:
@@ -215,6 +220,11 @@ def get_test_history(
         target = db.get(Target, target_id)
         if target is None or (user.role != "admin" and target.owner_id != user.id):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target not found.")
+        if getattr(target, "is_archived", False):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Archived targets cannot be tested. Restore the target to active status before running test cases.",
+            )
         statement = statement.where(TestResult.target_id == target_id)
     elif user.role != "admin":
         visible_target_ids = select(Target.id).where(Target.owner_id == user.id)

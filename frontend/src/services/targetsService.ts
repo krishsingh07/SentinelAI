@@ -38,10 +38,41 @@ export const targetsService = {
     return updatedTarget;
   },
 
-  delete: async (id: string): Promise<void> => {
+  archive: async (id: string): Promise<Target> => {
     const targets = await targetsService.getAll();
-    const updated = targets.filter((t) => t.id !== id);
-    setStoredItem(STORAGE_KEYS.TARGETS, updated);
+    const index = targets.findIndex((t) => t.id === id);
+    if (index === -1) throw new Error(`Target with ID ${id} not found.`);
+    const current = targets[index];
+    const updatedTarget: Target = {
+      ...current,
+      isArchived: true,
+      archivedAt: new Date().toISOString(),
+      previousAuthorizationStatus: current.authorizationStatus,
+    };
+    targets[index] = updatedTarget;
+    setStoredItem(STORAGE_KEYS.TARGETS, targets);
+    return updatedTarget;
+  },
+
+  restore: async (id: string): Promise<Target> => {
+    const targets = await targetsService.getAll();
+    const index = targets.findIndex((t) => t.id === id);
+    if (index === -1) throw new Error(`Target with ID ${id} not found.`);
+    const current = targets[index];
+    const wasAuthorized = current.previousAuthorizationStatus === 'authorized' && Boolean(current.authorizedBy);
+    const updatedTarget: Target = {
+      ...current,
+      isArchived: false,
+      archivedAt: null,
+      authorizationStatus: wasAuthorized ? 'authorized' : 'pending',
+    };
+    targets[index] = updatedTarget;
+    setStoredItem(STORAGE_KEYS.TARGETS, targets);
+    return updatedTarget;
+  },
+
+  delete: async (id: string): Promise<void> => {
+    await targetsService.archive(id);
   },
 
   setAuthorization: async (id: string, authorized: boolean, authorizedBy: string): Promise<Target> => {

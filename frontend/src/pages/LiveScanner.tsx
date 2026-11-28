@@ -25,6 +25,7 @@ interface Target {
   authorizationStatus: string;
   authorizationReference: string | null;
   isDemo: boolean;
+  isArchived?: boolean;
 }
 
 interface Check {
@@ -90,15 +91,16 @@ export function LiveScanner() {
       apiClient.get<Scan[]>('/api/scans'),
     ])
       .then(([targetResponse, scanResponse]) => {
-        setTargets(targetResponse.data);
-        const requestedTarget = targetResponse.data.find((item) => item.id === requestedTargetId);
+        const activeTargetsOnly = targetResponse.data.filter((item) => !item.isArchived);
+        setTargets(activeTargetsOnly);
+        const requestedTarget = activeTargetsOnly.find((item) => item.id === requestedTargetId);
         const validRequested = requestedTarget && (requestedTarget.isDemo || requestedTarget.authorizationStatus === 'authorized')
           ? requestedTarget.id
           : '';
         const fallbackTarget =
-          targetResponse.data.find(
+          activeTargetsOnly.find(
             (item) => item.authorizationStatus === 'authorized' && item.authorizationReference
-          )?.id || targetResponse.data.find((item) => item.isDemo)?.id || '';
+          )?.id || activeTargetsOnly.find((item) => item.isDemo)?.id || '';
         setTargetId(validRequested || fallbackTarget || '');
         setHistory(scanResponse.data);
       })

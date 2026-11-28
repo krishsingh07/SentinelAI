@@ -25,7 +25,7 @@ const targetUpdateSchema = targetCreateSchema.partial();
 
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { environment, authorizationStatus, search } = req.query;
+    const { environment, authorizationStatus, search, archived } = req.query;
 
     let sql = 'SELECT * FROM targets WHERE 1=1';
     const params: any[] = [];
@@ -33,6 +33,12 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     if (!['admin', 'security_lead'].includes(req.user!.role)) {
       sql += ' AND created_by = ?';
       params.push(req.user!.id);
+    }
+
+    if (archived === 'true' || archived === '1') {
+      sql += ' AND is_archived = 1';
+    } else {
+      sql += ' AND (is_archived = 0 OR is_archived IS NULL)';
     }
 
     if (environment && environment !== 'ALL') {
@@ -67,9 +73,46 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       lastScanDate: r.last_scan_date,
       riskScore: r.risk_score,
       createdAt: r.created_at,
+      isArchived: Boolean(r.is_archived),
+      archivedAt: r.archived_at || null,
+      previousAuthorizationStatus: r.previous_authorization_status || null,
       tags: r.tags ? r.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : []
     }));
 
+    res.json({ success: true, data: formatted });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.get('/archived', async (req: Request, res: Response): Promise<void> => {
+  req.query.archived = 'true';
+  try {
+    let sql = 'SELECT * FROM targets WHERE is_archived = 1';
+    const params: any[] = [];
+    if (!['admin', 'security_lead'].includes(req.user!.role)) {
+      sql += ' AND created_by = ?';
+      params.push(req.user!.id);
+    }
+    sql += ' ORDER BY archived_at DESC, created_at DESC';
+    const rows = await query(sql, params);
+    const formatted = rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      url: r.url,
+      environment: r.environment,
+      description: r.description,
+      authorizationStatus: r.authorization_status,
+      authorizedBy: r.authorized_by,
+      authorizationDate: r.authorization_date,
+      lastScanDate: r.last_scan_date,
+      riskScore: r.risk_score,
+      createdAt: r.created_at,
+      isArchived: true,
+      archivedAt: r.archived_at || null,
+      previousAuthorizationStatus: r.previous_authorization_status || null,
+      tags: r.tags ? r.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : []
+    }));
     res.json({ success: true, data: formatted });
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message });
@@ -231,10 +274,60 @@ router.delete('/:id', requireRole(['admin', 'security_lead']), async (req: Reque
       return;
     }
 
-    await execute('DELETE FROM targets WHERE id = ?', [req.params.id]);
-    await recordAuditLog(req, 'TARGET_DELETED', 'targets', req.params.id, `Deleted target ${target.name}`);
+    const now = new Date().toISOString();
+    await execute(
+      'UPDATE targets SET is_archived = 1, archived_at = ?, previous_authorization_status = authorization_status WHERE id = ?',
+      [now, req.params.id]
+    );
+    await recordAuditLog(req, 'TARGET_ARCHIVED', 'targets', req.params.id, `Archived target ${target.name}`);
 
-    res.json({ success: true, message: `Target '${target.name}' deleted successfully.` });
+    res.json({ success: true, message: 'Target archived successfully.' });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.post('/:id/archive', requireRole(['admin', 'security_lead']), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const target = await getOne('SELECT * FROM targets WHERE id = ?', [req.params.id]);
+    if (!target) {
+      res.status(404).json({ success: false, message: 'Target not found' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    await execute(
+      'UPDATE targets SET is_archived = 1, archived_at = ?, previous_authorization_status = authorization_status WHERE id = ?',
+      [now, req.params.id]
+    );
+    await recordAuditLog(req, 'TARGET_ARCHIVED', 'targets', req.params.id, `Archived target ${target.name}`);
+
+    const updated = await getOne('SELECT * FROM targets WHERE id = ?', [req.params.id]);
+    res.json({ success: true, message: 'Target archived successfully', data: updated });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.post('/:id/restore', requireRole(['admin', 'security_lead']), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const target = await getOne('SELECT * FROM targets WHERE id = ?', [req.params.id]);
+    if (!target) {
+      res.status(404).json({ success: false, message: 'Target not found' });
+      return;
+    }
+
+    const wasAuthorized = target.previous_authorization_status === 'authorized' && Boolean(target.authorized_by);
+    const newStatus = wasAuthorized ? 'authorized' : 'pending';
+
+    await execute(
+      'UPDATE targets SET is_archived = 0, archived_at = NULL, authorization_status = ? WHERE id = ?',
+      [newStatus, req.params.id]
+    );
+    await recordAuditLog(req, 'TARGET_RESTORED', 'targets', req.params.id, `Restored target ${target.name}`);
+
+    const updated = await getOne('SELECT * FROM targets WHERE id = ?', [req.params.id]);
+    res.json({ success: true, message: 'Target restored successfully', data: updated });
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message });
   }

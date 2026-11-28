@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.database import SessionLocal, engine
+from app.database import SessionLocal, engine, run_db_migrations
 from app.demo_data import seed_demo_data
 from app.ml.sentinel_model import load_sentinel_model, predict_risk_from_headers
 from app.models import User
@@ -73,6 +73,7 @@ def bootstrap_demo_user() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    run_db_migrations()
     get_jwt_secret()
     bootstrap_admin()
     bootstrap_demo_user()
