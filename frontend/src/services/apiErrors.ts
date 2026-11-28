@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { apiClient } from './apiClient';
 
 export function getApiErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
@@ -12,7 +13,7 @@ export function getApiErrorMessage(error: unknown): string {
 }
 
 export async function downloadApiFile(url: string, filename: string): Promise<void> {
-  const response = await (await import('./apiClient')).apiClient.get(url, { responseType: 'blob' });
+  const response = await apiClient.get(url, { responseType: 'blob' });
   const objectUrl = URL.createObjectURL(response.data);
   const link = document.createElement('a');
   link.href = objectUrl;
